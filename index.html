@@ -133,22 +133,23 @@
       </div>
     </section>
 
-    <!-- 4. MOVIMENTAÇÃO DE ESTOQUE -->
+    <!-- 4. MOVIMENTAÇÃO DE ESTOQUE (VINCULADO A FORNECEDOR) -->
     <section id="sec-estoque" class="sec hidden space-y-5">
-      <form onsubmit="movEstoque(event)" class="bg-white p-4 rounded-xl shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3">
+      <form onsubmit="movEstoque(event)" class="bg-white p-4 rounded-xl shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3">
         <select id="m-prod" class="border rounded-lg p-2 text-sm"></select>
-        <select id="m-tipo" class="border rounded-lg p-2 text-sm">
+        <select id="m-tipo" onchange="toggleFornField()" class="border rounded-lg p-2 text-sm">
           <option value="ENTRADA">Entrada (Compra)</option>
           <option value="SAIDA">Saída (Perda/Avaria)</option>
         </select>
-        <input id="m-qtd" required type="number" min="1" value="1" class="border rounded-lg p-2 text-sm" />
-        <input id="m-motivo" required placeholder="Motivo / Nota" class="border rounded-lg p-2 text-sm" />
-        <button class="sm:col-span-4 bg-emerald-600 text-white font-semibold py-2 rounded-lg text-sm">Registrar Movimentação</button>
+        <select id="m-forn" class="border rounded-lg p-2 text-sm bg-emerald-50/40"></select>
+        <input id="m-qtd" required type="number" min="1" value="1" placeholder="Qtd" class="border rounded-lg p-2 text-sm" />
+        <input id="m-motivo" required placeholder="Motivo / Nota Fiscal" class="border rounded-lg p-2 text-sm" />
+        <button class="sm:col-span-5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-lg text-sm">Registrar Movimentação</button>
       </form>
 
       <div class="bg-white p-4 rounded-xl shadow-sm overflow-x-auto">
         <table class="w-full text-left text-sm">
-          <thead><tr class="border-b bg-gray-50"><th class="p-2">Data</th><th class="p-2">Tipo</th><th class="p-2">Produto</th><th class="p-2">Qtd</th><th class="p-2">Motivo</th></tr></thead>
+          <thead><tr class="border-b bg-gray-50"><th class="p-2">Data</th><th class="p-2">Tipo</th><th class="p-2">Produto</th><th class="p-2">Qtd</th><th class="p-2">Motivo / Fornecedor</th></tr></thead>
           <tbody id="tb-mov" class="divide-y"></tbody>
         </table>
       </div>
@@ -232,6 +233,22 @@
       render();
     }
 
+    // ATALHO DO PAINEL PARA REPOR PRODUTO CRÍTICO
+    function irRepor(prodId) {
+      tab('estoque');
+      document.getElementById('m-prod').value = prodId;
+      document.getElementById('m-tipo').value = 'ENTRADA';
+      toggleFornField();
+    }
+
+    function toggleFornField() {
+      const isEntrada = document.getElementById('m-tipo').value === 'ENTRADA';
+      const selForn = document.getElementById('m-forn');
+      selForn.disabled = !isEntrada;
+      selForn.classList.toggle('opacity-40', !isEntrada);
+      if (!isEntrada) selForn.value = '';
+    }
+
     // CAIXA / PDV
     function addCart(id) {
       const p = db.produtos.find(x => x.id === id);
@@ -286,13 +303,20 @@
       e.preventDefault();
       const id = Number(document.getElementById('m-prod').value);
       const tipo = document.getElementById('m-tipo').value;
+      const forn = document.getElementById('m-forn').value;
       const qtd = parseInt(document.getElementById('m-qtd').value);
-      const motivo = document.getElementById('m-motivo').value;
+      const motivoBase = document.getElementById('m-motivo').value;
       const p = db.produtos.find(x => x.id === id);
+
       if (tipo === 'SAIDA' && qtd > p.estoque) return msg('Saldo insuficiente!');
       p.estoque += tipo === 'ENTRADA' ? qtd : -qtd;
-      db.mov.unshift({ data: new Date().toLocaleString('pt-BR'), tipo, prod: p.nome, qtd, motivo });
-      e.target.reset(); save(); render(); msg('✅ Estoque atualizado!');
+
+      const motivoFinal = (tipo === 'ENTRADA' && forn)
+        ? `${motivoBase} — Forn: ${forn}`
+        : motivoBase;
+
+      db.mov.unshift({ data: new Date().toLocaleString('pt-BR'), tipo, prod: p.nome, qtd, motivo: motivoFinal });
+      e.target.reset(); toggleFornField(); save(); render(); msg('✅ Estoque atualizado!');
     }
 
     function addForn(e) {
@@ -321,7 +345,10 @@
       document.getElementById('kpi-qtd').textContent = db.vendas.length;
       document.getElementById('kpi-alerta').textContent = alertas.length;
       document.getElementById('box-alertas').innerHTML = alertas.length
-        ? alertas.map(p => `<div class="p-2.5 bg-red-50 border border-red-200 rounded-lg flex justify-between"><span><b>${p.nome}</b> — Saldo: ${p.estoque} (Mín: ${p.minimo})</span><span class="text-red-700 font-bold">Repor</span></div>`).join('')
+        ? alertas.map(p => `<div class="p-2.5 bg-red-50 border border-red-200 rounded-lg flex justify-between items-center">
+            <span><b>${p.nome}</b> — Saldo: ${p.estoque} (Mín: ${p.minimo})</span>
+            <button onclick="irRepor(${p.id})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded-lg">Repor</button>
+          </div>`).join('')
         : '<p class="text-emerald-600">✅ Estoque em dia!</p>';
 
       // PDV
@@ -352,6 +379,9 @@
         <td class="p-2 adm" style="${role === 'admin' ? '' : 'display:none'}"><button onclick="delProduto(${p.id})" class="text-red-600 text-xs">Excluir</button></td></tr>`).join('');
 
       document.getElementById('m-prod').innerHTML = db.produtos.map(p => `<option value="${p.id}">${p.nome} (Atual: ${p.estoque})</option>`).join('');
+      document.getElementById('m-forn').innerHTML = '<option value="">-- Fornecedor (Opcional) --</option>' +
+        db.fornecedores.map(f => `<option value="${f.nome}">${f.nome}</option>`).join('');
+
       document.getElementById('tb-mov').innerHTML = db.mov.slice(0, 20).map(m => `
         <tr><td class="p-2 text-xs text-gray-500">${m.data}</td><td class="p-2 font-bold text-xs ${m.tipo === 'ENTRADA' ? 'text-emerald-600' : 'text-red-600'}">${m.tipo}</td><td class="p-2">${m.prod}</td><td class="p-2">${m.qtd}</td><td class="p-2 text-xs">${m.motivo}</td></tr>`).join('');
 
