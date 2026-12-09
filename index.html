@@ -42,6 +42,7 @@
         <button onclick="tab('painel')" class="tbtn px-3 py-1.5 rounded bg-emerald-600 text-white" data-t="painel">📊 Painel</button>
         <button onclick="tab('pdv')" class="tbtn px-3 py-1.5 rounded hover:bg-gray-100" data-t="pdv">💰 Caixa (PDV)</button>
         <button onclick="tab('produtos')" class="tbtn px-3 py-1.5 rounded hover:bg-gray-100" data-t="produtos">📦 Produtos</button>
+        <button onclick="tab('pedidos')" class="tbtn adm px-3 py-1.5 rounded hover:bg-gray-100" data-t="pedidos">📋 Pedidos</button>
         <button onclick="tab('estoque')" class="tbtn adm px-3 py-1.5 rounded hover:bg-gray-100" data-t="estoque">🔄 Estoque</button>
         <button onclick="tab('fornecedores')" class="tbtn adm px-3 py-1.5 rounded hover:bg-gray-100" data-t="fornecedores">🚚 Fornecedores</button>
         <button onclick="tab('relatorios')" class="tbtn adm px-3 py-1.5 rounded hover:bg-gray-100" data-t="relatorios">📑 Relatórios</button>
@@ -89,7 +90,7 @@
       <div class="bg-white p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-4">
         <div>
           <div class="flex justify-between items-center border-b pb-2 mb-2">
-            <h2 class="font-bold">🧾 Pedido Atual</h2>
+            <h2 class="font-bold">🧾 Carrinho de Venda</h2>
             <button onclick="cart=[];render()" class="text-xs text-red-600">Limpar</button>
           </div>
           <div id="lista-cart" class="space-y-2 max-h-60 overflow-y-auto text-sm"></div>
@@ -133,12 +134,43 @@
       </div>
     </section>
 
-    <!-- 4. MOVIMENTAÇÃO DE ESTOQUE (VINCULADO A FORNECEDOR) -->
+    <!-- 4. REGISTRO DE PEDIDOS (COMPRAS A FORNECEDORES) -->
+    <section id="sec-pedidos" class="sec hidden space-y-5">
+      <form onsubmit="addPedido(event)" class="bg-white p-4 rounded-xl shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <select id="ped-prod" required class="border rounded-lg p-2 text-sm"></select>
+        <select id="ped-forn" required class="border rounded-lg p-2 text-sm bg-emerald-50/40"></select>
+        <input id="ped-qtd" required type="number" min="1" value="10" placeholder="Qtd Pedida" class="border rounded-lg p-2 text-sm" />
+        <input id="ped-obs" placeholder="Observação (opcional)" class="border rounded-lg p-2 text-sm" />
+        <button class="sm:col-span-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-lg text-sm">
+          📋 Registrar Pedido de Compra
+        </button>
+      </form>
+
+      <div class="bg-white p-4 rounded-xl shadow-sm overflow-x-auto">
+        <h3 class="font-bold mb-3">Histórico de Pedidos aos Fornecedores</h3>
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b bg-gray-50">
+              <th class="p-2">#ID</th>
+              <th class="p-2">Data</th>
+              <th class="p-2">Produto</th>
+              <th class="p-2">Fornecedor</th>
+              <th class="p-2">Qtd</th>
+              <th class="p-2">Status</th>
+              <th class="p-2">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tb-pedidos" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. MOVIMENTAÇÃO DE ESTOQUE -->
     <section id="sec-estoque" class="sec hidden space-y-5">
       <form onsubmit="movEstoque(event)" class="bg-white p-4 rounded-xl shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3">
         <select id="m-prod" class="border rounded-lg p-2 text-sm"></select>
         <select id="m-tipo" onchange="toggleFornField()" class="border rounded-lg p-2 text-sm">
-          <option value="ENTRADA">Entrada (Compra)</option>
+          <option value="ENTRADA">Entrada (Avulsa)</option>
           <option value="SAIDA">Saída (Perda/Avaria)</option>
         </select>
         <select id="m-forn" class="border rounded-lg p-2 text-sm bg-emerald-50/40"></select>
@@ -149,13 +181,13 @@
 
       <div class="bg-white p-4 rounded-xl shadow-sm overflow-x-auto">
         <table class="w-full text-left text-sm">
-          <thead><tr class="border-b bg-gray-50"><th class="p-2">Data</th><th class="p-2">Tipo</th><th class="p-2">Produto</th><th class="p-2">Qtd</th><th class="p-2">Motivo / Fornecedor</th></tr></thead>
+          <thead><tr class="border-b bg-gray-50"><th class="p-2">Data</th><th class="p-2">Tipo</th><th class="p-2">Produto</th><th class="p-2">Qtd</th><th class="p-2">Motivo / Origem</th></tr></thead>
           <tbody id="tb-mov" class="divide-y"></tbody>
         </table>
       </div>
     </section>
 
-    <!-- 5. FORNECEDORES -->
+    <!-- 6. FORNECEDORES -->
     <section id="sec-fornecedores" class="sec hidden space-y-5">
       <form onsubmit="addForn(event)" class="bg-white p-4 rounded-xl shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
         <input id="f-nome" required placeholder="Nome do Fornecedor" class="border rounded-lg p-2 text-sm" />
@@ -166,7 +198,7 @@
       <div id="lista-forn" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm"></div>
     </section>
 
-    <!-- 6. RELATÓRIOS -->
+    <!-- 7. RELATÓRIOS -->
     <section id="sec-relatorios" class="sec hidden space-y-5">
       <div class="bg-white p-4 rounded-xl shadow-sm flex flex-wrap gap-3 justify-between items-center">
         <h2 class="font-bold">Exportar Dados e Backup</h2>
@@ -176,7 +208,7 @@
         </div>
       </div>
       <div class="bg-white p-4 rounded-xl shadow-sm space-y-2 text-sm">
-        <h3 class="font-bold mb-2">Últimas Vendas</h3>
+        <h3 class="font-bold mb-2">Últimas Vendas no Caixa</h3>
         <div id="lista-vendas" class="space-y-2"></div>
       </div>
     </section>
@@ -198,11 +230,15 @@
         { nome: 'Compare Atacarejo', tel: '(87) 99111-3666', itens: 'Arroz, Feijão, Açúcar' },
         { nome: 'Panificadora e Mercadinho Floresta do Navio', tel: '(87) 99943-7506', itens: 'Pão, Leite, Queijo' }
       ],
+      pedidos: [
+        { id: '1001', data: new Date().toLocaleDateString('pt-BR'), prodId: 4, prodNome: 'Leite Integral 1L', forn: 'Panificadora e Mercadinho Floresta do Navio', qtd: 20, status: 'Pendente' }
+      ],
       mov: [{ data: new Date().toLocaleString('pt-BR'), tipo: 'ENTRADA', prod: 'Estoque Inicial', qtd: 92, motivo: 'Carga inicial' }],
       vendas: []
     };
 
     let db = JSON.parse(localStorage.getItem(KEY)) || seed;
+    if (!db.pedidos) db.pedidos = seed.pedidos;
     let cart = [], role = 'admin';
     const BRL = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const save = () => localStorage.setItem(KEY, JSON.stringify(db));
@@ -233,12 +269,10 @@
       render();
     }
 
-    // ATALHO DO PAINEL PARA REPOR PRODUTO CRÍTICO
-    function irRepor(prodId) {
-      tab('estoque');
-      document.getElementById('m-prod').value = prodId;
-      document.getElementById('m-tipo').value = 'ENTRADA';
-      toggleFornField();
+    // ATALHO DO PAINEL PARA CRIAR PEDIDO DE REPOSIÇÃO
+    function irPedir(prodId) {
+      tab('pedidos');
+      document.getElementById('ped-prod').value = prodId;
     }
 
     function toggleFornField() {
@@ -266,7 +300,7 @@
     }
 
     function fecharVenda() {
-      if (!cart.length) return msg('Adicione produtos ao pedido!');
+      if (!cart.length) return msg('Adicione produtos ao carrinho!');
       const total = cart.reduce((s, i) => s + i.preco * i.qtd, 0);
       const pgto = document.getElementById('pgto-pdv').value;
       const data = new Date().toLocaleString('pt-BR');
@@ -280,6 +314,48 @@
       db.vendas.unshift({ id: Date.now().toString().slice(-4), data, total, pgto, resumo: cart.map(i => `${i.qtd}x ${i.nome}`).join(', ') });
       cart = []; document.getElementById('recebido-pdv').value = '';
       save(); render(); msg(`✅ Venda de ${BRL(total)} concluída!`);
+    }
+
+    // REGISTRO DE PEDIDOS AOS FORNECEDORES
+    function addPedido(e) {
+      e.preventDefault();
+      const prodId = Number(document.getElementById('ped-prod').value);
+      const forn = document.getElementById('ped-forn').value;
+      const qtd = parseInt(document.getElementById('ped-qtd').value);
+      const obs = document.getElementById('ped-obs').value;
+      const p = db.produtos.find(x => x.id === prodId);
+
+      db.pedidos.unshift({
+        id: Date.now().toString().slice(-4),
+        data: new Date().toLocaleDateString('pt-BR'),
+        prodId: p.id,
+        prodNome: p.nome,
+        forn,
+        qtd,
+        obs,
+        status: 'Pendente'
+      });
+
+      e.target.reset(); save(); render(); msg('📋 Pedido registrado! Aguardando entrega.');
+    }
+
+    function receberPedido(pedId) {
+      const ped = db.pedidos.find(x => x.id === pedId);
+      if (!ped || ped.status === 'Recebido') return;
+
+      ped.status = 'Recebido';
+      const p = db.produtos.find(x => x.id === ped.prodId);
+      if (p) p.estoque += ped.qtd;
+
+      db.mov.unshift({
+        data: new Date().toLocaleString('pt-BR'),
+        tipo: 'ENTRADA',
+        prod: ped.prodNome,
+        qtd: ped.qtd,
+        motivo: `Pedido #${ped.id} — Forn: ${ped.forn}`
+      });
+
+      save(); render(); msg(`✅ Pedido #${ped.id} recebido e somado ao estoque!`);
     }
 
     // PRODUTOS, ESTOQUE E FORNECEDORES
@@ -347,7 +423,7 @@
       document.getElementById('box-alertas').innerHTML = alertas.length
         ? alertas.map(p => `<div class="p-2.5 bg-red-50 border border-red-200 rounded-lg flex justify-between items-center">
             <span><b>${p.nome}</b> — Saldo: ${p.estoque} (Mín: ${p.minimo})</span>
-            <button onclick="irRepor(${p.id})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded-lg">Repor</button>
+            <button onclick="irPedir(${p.id})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1 rounded-lg">Fazer Pedido</button>
           </div>`).join('')
         : '<p class="text-emerald-600">✅ Estoque em dia!</p>';
 
@@ -371,16 +447,42 @@
       document.getElementById('total-cart').textContent = BRL(cart.reduce((s, i) => s + i.preco * i.qtd, 0));
       calcTroco();
 
-      // Tabelas e Listas
+      // Selects compartilhados
+      const optsProd = db.produtos.map(p => `<option value="${p.id}">${p.nome} (Atual: ${p.estoque})</option>`).join('');
+      const optsForn = db.fornecedores.map(f => `<option value="${f.nome}">${f.nome}</option>`).join('');
+      document.getElementById('ped-prod').innerHTML = optsProd;
+      document.getElementById('ped-forn').innerHTML = optsForn;
+      document.getElementById('m-prod').innerHTML = optsProd;
+      document.getElementById('m-forn').innerHTML = '<option value="">-- Fornecedor (Opcional) --</option>' + optsForn;
+
+      // Tabela de Pedidos
+      document.getElementById('tb-pedidos').innerHTML = db.pedidos.length
+        ? db.pedidos.map(ped => `
+          <tr>
+            <td class="p-2 font-mono text-xs font-bold">#${ped.id}</td>
+            <td class="p-2 text-xs text-gray-500">${ped.data}</td>
+            <td class="p-2 font-medium">${ped.prodNome}</td>
+            <td class="p-2 text-xs">${ped.forn}</td>
+            <td class="p-2 font-bold">${ped.qtd}</td>
+            <td class="p-2">
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${ped.status === 'Recebido' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                ${ped.status}
+              </span>
+            </td>
+            <td class="p-2">
+              ${ped.status === 'Pendente'
+                ? `<button onclick="receberPedido('${ped.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-2.5 py-1 rounded">✅ Receber</button>`
+                : '<span class="text-xs text-gray-400">Concluído</span>'}
+            </td>
+          </tr>`).join('')
+        : '<tr><td colspan="7" class="p-4 text-center text-gray-400">Nenhum pedido registrado.</td></tr>';
+
+      // Tabelas de Produtos e Movimentações
       document.getElementById('tb-produtos').innerHTML = db.produtos.map(p => `
         <tr><td class="p-2 font-medium">${p.nome}</td><td class="p-2">${BRL(p.preco)}</td>
         <td class="p-2 font-bold ${p.estoque <= p.minimo ? 'text-red-600' : 'text-emerald-700'}">${p.estoque}</td>
         <td class="p-2">${p.minimo}</td>
         <td class="p-2 adm" style="${role === 'admin' ? '' : 'display:none'}"><button onclick="delProduto(${p.id})" class="text-red-600 text-xs">Excluir</button></td></tr>`).join('');
-
-      document.getElementById('m-prod').innerHTML = db.produtos.map(p => `<option value="${p.id}">${p.nome} (Atual: ${p.estoque})</option>`).join('');
-      document.getElementById('m-forn').innerHTML = '<option value="">-- Fornecedor (Opcional) --</option>' +
-        db.fornecedores.map(f => `<option value="${f.nome}">${f.nome}</option>`).join('');
 
       document.getElementById('tb-mov').innerHTML = db.mov.slice(0, 20).map(m => `
         <tr><td class="p-2 text-xs text-gray-500">${m.data}</td><td class="p-2 font-bold text-xs ${m.tipo === 'ENTRADA' ? 'text-emerald-600' : 'text-red-600'}">${m.tipo}</td><td class="p-2">${m.prod}</td><td class="p-2">${m.qtd}</td><td class="p-2 text-xs">${m.motivo}</td></tr>`).join('');
